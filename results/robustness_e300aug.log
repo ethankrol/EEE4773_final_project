@@ -1,0 +1,21 @@
+SVM bag member 1/5 fit on 2400 images
+SVM bag member 2/5 fit on 2406 images
+SVM bag member 3/5 fit on 2406 images
+SVM bag member 4/5 fit on 2406 images
+SVM bag member 5/5 fit on 2406 images
+fusion: linear w=0.75; SVM: bag of 5
+corruption           CNN     SVM   fused  (weighted F1)
+clean              0.832   0.745   0.826  conf=0.75
+gaussian_noise     0.809   0.258   0.769  conf=0.61
+gaussian_blur      0.785   0.573   0.810  conf=0.64
+motion_blur        0.785   0.707   0.784  conf=0.69
+dark               0.753   0.535   0.753  conf=0.59
+bright             0.792   0.677   0.826  conf=0.66
+low_contrast       0.809   0.698   0.824  conf=0.71
+jpeg_q15           0.824   0.694   0.818  conf=0.69
+occlusion_25pct    0.833   0.443   0.809  conf=0.58
+rotate_20          0.806   0.712   0.804  conf=0.71
+grayscale          0.836   0.704   0.788  conf=0.66
+fog                0.807   0.601   0.776  conf=0.67
+rain               0.721   0.591   0.700  conf=0.66
+shadow             0.824   0.761   0.816  conf=0.72
