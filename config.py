@@ -31,6 +31,8 @@ CNN = {
     "mix_prob": 0.5,                  # probability a batch gets MixUp or CutMix
     "mixup_alpha": 0.2,
     "cutmix_alpha": 1.0,
+    "cutmix_share": 0.5,              # fraction of mixed batches that use CutMix (rest MixUp)
+    "crop_min_scale": 0.35,           # smallest RandomResizedCrop area (fraction of the image)
     "ensemble_size": 5,               # number of CNNs trained for the final model
     "tta": True,                      # average predictions over original + flipped image
     "tta_scales": (1.0,),             # central-crop fractions viewed at test time, e.g. (1.0, 0.8)

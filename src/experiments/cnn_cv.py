@@ -40,6 +40,10 @@ def parse_args():
     parser.add_argument("--no-tta", action="store_true")
     parser.add_argument("--extra-aug", action="store_true",
                         help="add weather + strong lighting augmentation (all classes)")
+    parser.add_argument("--crop-min", type=float, default=config.CNN["crop_min_scale"],
+                        help="smallest random-crop area (keeps the deciding object in view)")
+    parser.add_argument("--cutmix-share", type=float, default=config.CNN["cutmix_share"],
+                        help="fraction of mixed batches using CutMix instead of MixUp")
     parser.add_argument("--swa", action="store_true", help="also evaluate SWA weights")
     parser.add_argument("--swa-start", type=float, default=config.CNN["swa_start"],
                         help="fraction of training after which weights are averaged")
@@ -72,7 +76,7 @@ def run_fold(k, cfg, out, dev_x, dev_y, hold_x, no_aug=False, swa=False, scales=
 
     if no_aug:
         import albumentations as A
-        cnn.make_train_augmentation = lambda size, extra=False: A.Compose([A.Resize(size, size)])
+        cnn.make_train_augmentation = lambda size, **_: A.Compose([A.Resize(size, size)])
     tr, va = cv_folds(dev_y)[k]
     start = time.time()
     model, history, averager = cnn.fit_cnn(dev_x[tr], dev_y[tr], dict(cfg, swa=swa), seed=k,
@@ -143,6 +147,7 @@ def main():
                mix_prob=args.mix_prob, label_smoothing=args.label_smoothing,
                tta=not args.no_tta, extra_aug=args.extra_aug or config.CNN["extra_aug"],
                swa=args.swa, swa_start=args.swa_start,
+               crop_min_scale=args.crop_min, cutmix_share=args.cutmix_share,
                tta_scales=tuple(args.tta_scales) if args.tta_scales else (1.0,))
     out = config.RESULTS_DIR / f"cnn_{args.tag}"
     out.mkdir(parents=True, exist_ok=True)

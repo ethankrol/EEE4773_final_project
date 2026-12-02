@@ -54,7 +54,7 @@ def build_cnn(cfg=config.CNN, num_classes=config.NUM_CLASSES):
 
 
 # --------------------------------------------------------------------------- data
-def make_train_augmentation(size, extra=False):
+def make_train_augmentation(size, extra=False, crop_min_scale=0.35):
     """Geometric, photometric and corruption augmentations (robustness for the hard set).
 
     extra=True adds weather effects and strong lighting changes, applied to every class
@@ -77,7 +77,7 @@ def make_train_augmentation(size, extra=False):
         ], p=0.3),
     ] if extra else []
     return A.Compose([
-        A.RandomResizedCrop(size=(size, size), scale=(0.35, 1.0), ratio=(0.75, 1.33)),
+        A.RandomResizedCrop(size=(size, size), scale=(crop_min_scale, 1.0), ratio=(0.75, 1.33)),
         A.HorizontalFlip(p=0.5),
         A.Affine(rotate=(-12, 12), shear=(-6, 6), border_mode=cv2.BORDER_REFLECT_101, p=0.3),
         A.OneOf([
@@ -111,7 +111,8 @@ class AugmentedSequence(keras.utils.PyDataset):
         super().__init__(workers=cfg.get("workers", 1), use_multiprocessing=False, **kwargs)
         self.images, self.labels, self.cfg = images, labels, cfg
         self.batch_size = cfg["batch_size"]
-        self.aug = make_train_augmentation(cfg["image_size"], extra=cfg.get("extra_aug", False))
+        self.aug = make_train_augmentation(cfg["image_size"], extra=cfg.get("extra_aug", False),
+                                           crop_min_scale=cfg.get("crop_min_scale", 0.35))
         self.rng = np.random.default_rng(seed)
         self.order = self.rng.permutation(len(images))
 
@@ -127,7 +128,7 @@ class AugmentedSequence(keras.utils.PyDataset):
         x = np.stack([self.aug(image=self.images[i])["image"] for i in ids]).astype(np.float32)
         y = keras.utils.to_categorical(self.labels[ids], config.NUM_CLASSES).astype(np.float32)
         if len(ids) > 1 and rng.random() < self.cfg["mix_prob"]:
-            x, y = (_cutmix if rng.random() < 0.5 else _mixup)(x, y, self.cfg, rng)
+            x, y = (_cutmix if rng.random() < self.cfg.get("cutmix_share", 0.5) else _mixup)(x, y, self.cfg, rng)
         return x, y
 
 
