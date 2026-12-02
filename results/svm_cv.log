@@ -1,0 +1,10 @@
+extracted dev: 501 images in 26s
+extracted dev_aug: 2505 images in 125s
+extracted holdout: 126 images in 7s
+hand_fullhog           CV wF1=0.7752 mF1=0.7749 acc=0.7745 | holdout wF1=0.7596 mF1=0.7592 acc=0.7619 (30s)
+hand_hogpca256         CV wF1=0.6678 mF1=0.6685 acc=0.6667 | holdout wF1=0.6449 mF1=0.6453 acc=0.6429 (25s)
+bovw_only              CV wF1=0.7271 mF1=0.7280 acc=0.7265 | holdout wF1=0.7532 mF1=0.7556 acc=0.7540 (300s)
+hand_hogpca256_bovw    CV wF1=0.7512 mF1=0.7519 acc=0.7505 | holdout wF1=0.6996 mF1=0.7006 acc=0.6984 (776s)
+hand_fullhog_bovw      CV wF1=0.8207 mF1=0.8208 acc=0.8204 | holdout wF1=0.7533 mF1=0.7555 acc=0.7540 (80287s)
+hand_hogpca256         CV wF1=0.7812 mF1=0.7807 acc=0.7804 | holdout wF1=0.7576 mF1=0.7562 acc=0.7619 (27s)
+hand_hogpca256_bovw    CV wF1=0.8270 mF1=0.8273 acc=0.8263 | holdout wF1=0.7452 mF1=0.7469 acc=0.7460 (331s)

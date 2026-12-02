@@ -1,0 +1,15 @@
+corruption           CNN     SVM   fused  (weighted F1)
+clean              0.824   0.744   0.841  conf=0.75
+gaussian_noise     0.754   0.266   0.703  conf=0.60
+gaussian_blur      0.760   0.537   0.761  conf=0.61
+motion_blur        0.759   0.715   0.810  conf=0.68
+dark               0.510   0.530   0.513  conf=0.51
+bright             0.542   0.646   0.702  conf=0.50
+low_contrast       0.661   0.714   0.719  conf=0.66
+jpeg_q15           0.816   0.686   0.809  conf=0.70
+occlusion_25pct    0.839   0.437   0.817  conf=0.57
+rotate_20          0.807   0.697   0.807  conf=0.72
+grayscale          0.756   0.673   0.757  conf=0.65
+fog                0.719   0.651   0.748  conf=0.61
+rain               0.704   0.584   0.688  conf=0.68
+shadow             0.808   0.777   0.823  conf=0.71

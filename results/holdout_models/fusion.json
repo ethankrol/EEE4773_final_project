@@ -1,0 +1,22 @@
+{
+  "cnn_files": [
+    "cnn_0.keras",
+    "cnn_1.keras",
+    "cnn_2.keras",
+    "cnn_3.keras",
+    "cnn_4.keras"
+  ],
+  "cnn_weight": 0.55,
+  "unknown_threshold": 0.423,
+  "cnn_config": {
+    "image_size": 128,
+    "tta": true
+  },
+  "class_names": [
+    "Classroom",
+    "Library",
+    "Cafeteria",
+    "Parking Area",
+    "Outdoor Campus Area"
+  ]
+}
