@@ -151,13 +151,72 @@ def _cutmix(x, y, cfg, rng):
     return x, lam * y + (1 - lam) * y[perm]
 
 
+# --------------------------------------------------------------------------- weight averaging
+class WeightAverager(keras.callbacks.Callback):
+    """Stochastic Weight Averaging (Izmailov et al., UAI 2018) over the last epochs.
+
+    Keeps a running mean of the weights at the end of every epoch from `start_epoch` on.
+    With ~13 noisy steps per epoch and MixUp/CutMix, the last-epoch weights jump around
+    (train accuracy swings 0.82-0.94 between consecutive epochs); their average sits in a
+    flatter region of the loss, which usually generalises better on small datasets.
+    """
+
+    def __init__(self, start_epoch):
+        super().__init__()
+        self.start_epoch = start_epoch
+        self.average, self.count = None, 0
+
+    def on_epoch_end(self, epoch, logs=None):
+        if epoch + 1 < self.start_epoch:
+            return
+        weights = self.model.get_weights()
+        self.count += 1
+        if self.average is None:
+            self.average = [w.astype(np.float64) for w in weights]
+        else:
+            for a, w in zip(self.average, weights):
+                a += (w - a) / self.count
+
+    def apply(self, model, images, cfg):
+        """Load the averaged weights, then re-estimate BatchNorm statistics for them."""
+        model.set_weights([a.astype(w.dtype) for a, w in zip(self.average, model.get_weights())])
+        recalibrate_batchnorm(model, images, cfg)
+
+
+def recalibrate_batchnorm(model, images, cfg, passes=3, batch_size=32, seed=0):
+    """Recompute BN running mean/variance with forward passes over clean training images.
+
+    Averaged weights do not match the running statistics accumulated during training, so
+    SWA needs this step. Clean (un-augmented) images also match the test-time input.
+    """
+    x = resize_batch(images, cfg["image_size"])
+    rng = np.random.default_rng(seed)
+    for _ in range(passes):
+        order = rng.permutation(len(x))
+        for i in range(0, len(x) - batch_size + 1, batch_size):
+            model(x[order[i:i + batch_size]], training=True)  # updates BN moving stats only
+
+
 # --------------------------------------------------------------------------- train / predict
 def train_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=None,
               verbose=2):
-    """Train one CNN from scratch with a fixed cosine schedule; returns (model, history).
+    """Train one CNN from scratch; returns (model, history).
 
-    The final-epoch weights are kept (no checkpoint selection), so validation data is
-    only monitored, never used to choose the model.
+    If cfg["swa"] is set, the returned model carries the SWA-averaged weights.
+    """
+    model, history, averager = fit_cnn(images, labels, cfg, seed, val_images, val_labels, verbose)
+    if averager is not None:
+        averager.apply(model, images, cfg)
+    return model, history
+
+
+def fit_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=None,
+            verbose=2):
+    """Train one CNN from scratch with a fixed cosine schedule.
+
+    Returns (model with final-epoch weights, history, WeightAverager or None). The final
+    weights are kept (no checkpoint selection), so validation data is only monitored, never
+    used to choose the model.
     """
     _enable_gpu_memory_growth()
     keras.utils.set_random_seed(seed)
@@ -177,9 +236,13 @@ def train_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_label
     if val_images is not None:
         validation = (resize_batch(val_images, cfg["image_size"]),
                       keras.utils.to_categorical(val_labels, config.NUM_CLASSES))
+    averager = None
+    if cfg.get("swa"):
+        averager = WeightAverager(start_epoch=int(cfg["epochs"] * cfg.get("swa_start", 0.75)))
     history = model.fit(data, epochs=cfg["epochs"], validation_data=validation,
-                        validation_freq=10, verbose=verbose)
-    return model, history.history
+                        validation_freq=10, verbose=verbose,
+                        callbacks=[averager] if averager else None)
+    return model, history.history, averager
 
 
 def _enable_gpu_memory_growth():
@@ -192,11 +255,41 @@ def _enable_gpu_memory_growth():
             pass
 
 
+def center_crop(images, fraction):
+    """Central square crop keeping `fraction` of the side length."""
+    if fraction >= 1.0:
+        return images
+    side = images.shape[1]
+    crop = int(round(side * fraction))
+    start = (side - crop) // 2
+    return images[:, start:start + crop, start:start + crop]
+
+
+def tta_views(images, cfg):
+    """Test-time views: each scale in cfg["tta_scales"] (central crop, then resized, cut from
+    the full 224-px image so zoomed views keep detail), plus their mirror images if cfg["tta"].
+    Training uses RandomResizedCrop(scale 0.35-1), so zoomed-in views are in-distribution.
+    """
+    views = []
+    for fraction in cfg.get("tta_scales", (1.0,)):
+        x = resize_batch(center_crop(images, fraction), cfg["image_size"])
+        views.append(x)
+        if cfg.get("tta", True):
+            views.append(x[:, :, ::-1])
+    return views
+
+
 def predict_cnn_proba(models, images, cfg=config.CNN):
-    """Average softmax over a list of models (and horizontal-flip TTA if enabled)."""
+    """Average softmax over a list of models and the test-time views."""
     if not isinstance(models, (list, tuple)):
         models = [models]
-    x = resize_batch(images, cfg["image_size"])
-    views = [x, x[:, :, ::-1]] if cfg.get("tta", True) else [x]
+    views = tta_views(images, cfg)
     probs = [m.predict(v, batch_size=64, verbose=0) for m in models for v in views]
     return np.mean(probs, axis=0)
+
+
+def penultimate_model(model):
+    """Model mapping the input to the global-average-pooled features (for OOD scoring)."""
+    pool = next(layer for layer in model.layers
+                if isinstance(layer, keras.layers.GlobalAveragePooling2D))
+    return keras.Model(model.inputs, pool.output)

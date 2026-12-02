@@ -33,6 +33,9 @@ CNN = {
     "cutmix_alpha": 1.0,
     "ensemble_size": 5,               # number of CNNs trained for the final model
     "tta": True,                      # average predictions over original + flipped image
+    "tta_scales": (1.0,),             # central-crop fractions viewed at test time, e.g. (1.0, 0.8)
+    "swa": False,                     # average weights over the last epochs (+ BN recalibration)
+    "swa_start": 0.75,                # ... starting at this fraction of training
     "extra_aug": False,               # + weather (fog/rain/snow/shadow/flare) and strong lighting
     "workers": int(os.environ.get("SLURM_CPUS_PER_TASK", 4)),  # augmentation threads
 }
@@ -47,13 +50,30 @@ SVM = {
     "use_bovw": True,                 # add dense-DAISY bag-of-visual-words features
     "bovw_weight": 1.0,               # weight of the chi2 BoVW kernel vs the RBF kernel
     "hog_pca": 256,                   # PCA dims for HOG (None = full 26k-dim HOG)
+    "bag_size": 5,                    # >1: average this many SVMs, each fit on k-1 of k folds
     "bovw": {"codebook_size": 200, "pyramid_levels": (1, 2, 4), "step": 8,
              "radius": 15, "image_size": 160, "descriptors_per_image": 300},
 }
 
+# ---- Test-time lighting normalization (src/lighting.py) ---------------------
+# Statistics of the training images' luminance (src.lighting.lighting_stats on all 627 images).
+LIGHTING = {
+    "mode": "auto",                   # "none", "gamma", "stretch", "both" or "auto"
+    "hard_only": True,                # normalize only with --hard (easy-set predictions unchanged)
+    "mean_median": 0.449, "mean_range": (0.341, 0.555),   # mean luminance: median, 5-95%
+    "std_median": 0.219, "std_range": (0.167, 0.269),     # luminance std: median, 5-95%
+}
+
 # ---- Fusion and unknown detection -------------------------------------------
+# `python -m src.experiments.fusion` picks these on out-of-fold predictions and writes them to
+# SELECTED_FUSION; train.py --finalize copies that file into models/fusion.json. The values
+# below are only used when the file does not exist.
+SELECTED_FUSION = RESULTS_DIR / "fusion_selected.json"
 FUSION = {
-    "cnn_weight": 0.75,               # best weighted F1 on all 627 out-of-sample predictions (CV + held-out), 224px CNN
-    "unknown_threshold": 0.428,       # 5th percentile of fused confidence on those predictions; -1 below (hard set only)
-    "unknown_keep_rate": 0.95,        # threshold is set to keep this fraction of known images
+    "rule": "linear",                 # "linear" (one CNN weight) or "stack" (logistic regression)
+    "stack_C": 0.1,                   # L2 strength of the stacker (smaller = stronger)
+    "cnn_weight": 0.75,               # linear rule: weight of the CNN probabilities
+    "unknown_score": "neg_entropy",   # "msp", "neg_entropy" or "margin" (chosen by unknown_loco)
+    "unknown_threshold": -1.2326,     # predict -1 below this score (hard set only)
+    "unknown_keep_rate": 0.925,       # threshold keeps this fraction of known images (rejection)
 }

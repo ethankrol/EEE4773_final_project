@@ -1,0 +1,28 @@
+[class 0 = Classroom as unknown] done (899s)
+WARNING:tensorflow:5 out of the last 22 calls to <function TensorFlowTrainer.make_predict_function.<locals>.one_step_on_data_distributed at 0x70918216c0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+[class 1 = Library as unknown] done (917s)
+WARNING:tensorflow:5 out of the last 22 calls to <function TensorFlowTrainer.make_predict_function.<locals>.one_step_on_data_distributed at 0x11835ccc0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+[class 2 = Cafeteria as unknown] done (950s)
+[class 3 = Parking Area as unknown] done (796s)
+[class 4 = Outdoor Campus Area as unknown] done (805s)
+
+score                  AUROC  FPR@95  per-class AUROC (Classroom, Library, Cafeteria, Parking, Outdoor)
+svm_msp                0.597   0.912  0.69 0.48 0.68 0.62 0.51
+cnn_msp                0.649   0.859  0.74 0.67 0.76 0.55 0.52
+fused_msp              0.651   0.879  0.76 0.59 0.76 0.60 0.54
+fused_neg_entropy      0.661   0.864  0.77 0.62 0.77 0.60 0.54
+fused_margin           0.639   0.935  0.76 0.57 0.74 0.59 0.54
+cnn_mahalanobis        0.617   0.876  0.53 0.45 0.56 0.81 0.74
+agreement              0.646   0.879  0.76 0.58 0.75 0.59 0.55
+
+6-class weighted F1 (mean over left-out classes) by keep rate:
+score                 0.700  0.725  0.750  0.775  0.800  0.825  0.850  0.875  0.900  0.925  0.950  0.975  1.000
+svm_msp               0.628  0.626  0.634  0.641  0.643  0.645  0.646  0.642  0.642  0.635  0.627  0.620  0.605   best keep=0.85
+cnn_msp               0.642  0.647  0.654  0.642  0.643  0.653  0.654  0.652  0.654  0.643  0.640  0.626  0.605   best keep=0.9
+fused_msp             0.649  0.647  0.651  0.648  0.656  0.653  0.659  0.659  0.646  0.648  0.642  0.621  0.605   best keep=0.875
+fused_neg_entropy     0.651  0.653  0.656  0.661  0.666  0.667  0.676  0.670  0.668  0.667  0.647  0.627  0.605   best keep=0.85
+fused_margin          0.644  0.639  0.639  0.652  0.649  0.646  0.648  0.640  0.625  0.623  0.619  0.621  0.605   best keep=0.775
+cnn_mahalanobis       0.571  0.575  0.588  0.596  0.602  0.605  0.608  0.617  0.624  0.618  0.622  0.616  0.605   best keep=0.9
+agreement             0.649  0.647  0.651  0.650  0.646  0.644  0.633  0.643  0.642  0.643  0.644  0.621  0.605   best keep=0.75
+
+keep rate 1.000 = never predict -1. Put the best keep rate / score in config.FUSION (or pass --keep-rate/--score to src.experiments.fusion).

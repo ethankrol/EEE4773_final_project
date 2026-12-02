@@ -149,3 +149,26 @@ class _SupportVectorView:
         full = np.zeros((kernel_sv.shape[0], self.n_train), dtype=np.float64)
         full[:, self.support] = kernel_sv
         return self.svc.predict_proba(full)
+
+
+def fit_svm_bag(images, labels, cfg=config.SVM, bag_size=5, seed=config.SEED):
+    """Fit `bag_size` SVMs, member i on all images except stratified fold i (plus their
+    augmented copies). Their averaged probabilities match the out-of-fold SVM probabilities
+    the fusion rule is tuned on (scale and calibration) better than one SVM fit on everything.
+    Features are extracted once and shared by all members.
+    """
+    from sklearn.model_selection import StratifiedKFold
+
+    copies = cfg["augmentation_copies"]
+    all_x, all_y = augment_training_images(images, labels, copies_per_image=copies, seed=seed)
+    feats = extract_features(all_x, cfg)
+    n = len(images)
+    source = np.concatenate([np.arange(n), np.repeat(np.arange(n), copies)])  # original index
+    members = []
+    folds = StratifiedKFold(bag_size, shuffle=True, random_state=seed).split(np.zeros(n), labels)
+    for i, (train_idx, _) in enumerate(folds):
+        rows = np.flatnonzero(np.isin(source, train_idx))
+        svm = SceneSvm(cfg, seed=seed).fit_features(subset_features(feats, rows), all_y[rows])
+        members.append(svm.compact())
+        print(f"SVM bag member {i + 1}/{bag_size} fit on {len(rows)} images", flush=True)
+    return members
