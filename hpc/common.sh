@@ -1,5 +1,8 @@
-# Sourced by the sbatch scripts. GROUP defaults to your primary group.
-GROUP=${GROUP:-$(id -gn)}
+# Sourced by the sbatch scripts. GROUP defaults to eel5840 when that folder exists, else your
+# primary group (so plain `sbatch hpc/...` finds the same environment as the submit scripts).
+if [ -z "${GROUP:-}" ]; then
+  if [ -d "/blue/eel5840/$USER" ]; then GROUP=eel5840; else GROUP=$(id -gn); fi
+fi
 MODULE_VENV=/blue/$GROUP/$USER/envs/tf-module
 [ -d "$MODULE_VENV" ] || MODULE_VENV=$HOME/envs/tf-module
 if [ -f "$MODULE_VENV/TF_MODULE" ]; then
