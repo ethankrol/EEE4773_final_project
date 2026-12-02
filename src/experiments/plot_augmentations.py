@@ -38,3 +38,28 @@ fig.text(0.5, 0.005, "* weather / strong-lighting augmentation (--extra-aug).  M
 fig.tight_layout(rect=(0, 0.02, 1, 1))
 fig.savefig("results/figures/augmentations.png", dpi=200)
 print("saved")
+
+# ---- compact version: one image, one example per augmentation category (single-column figure)
+img = cv2.resize(x[idx[3]], (S, S), interpolation=cv2.INTER_AREA)          # Parking example
+other = cv2.resize(x[idx[0]], (S, S), interpolation=cv2.INTER_AREA)        # Classroom, for mixing
+cut = img.copy(); cut[30:142, 90:202] = other[30:142, 90:202]
+panels = [
+    ("Original", img),
+    ("Geometric\n(crop, flip, rotate)", A.Compose([A.RandomResizedCrop((S, S), scale=(0.5, 0.6), p=1),
+                                                    A.HorizontalFlip(p=1),
+                                                    A.Affine(rotate=(10, 10), border_mode=R, p=1)], seed=1)(image=img)["image"]),
+    ("Color\n(jitter)", A.Compose([A.ColorJitter(0.3, 0.3, 0.3, 0.04, p=1)], seed=2)(image=img)["image"]),
+    ("Degradation\n(blur, noise)", A.Compose([A.GaussianBlur(blur_limit=(5, 5), p=1),
+                                              A.GaussNoise(std_range=(0.06, 0.06), p=1)], seed=3)(image=img)["image"]),
+    ("Occlusion\n(cutout)", A.Compose([A.CoarseDropout(num_holes_range=(3, 3), hole_height_range=(0.15, 0.25),
+                                                       hole_width_range=(0.15, 0.25), p=1)], seed=4)(image=img)["image"]),
+    ("Weather\n(fog)", A.Compose([A.RandomFog(fog_coef_range=(0.3, 0.35), alpha_coef=0.08, p=1)], seed=5)(image=img)["image"]),
+    ("Lighting\n(strong darkening)", A.Compose([A.RandomGamma(gamma_limit=(230, 230), p=1)], seed=6)(image=img)["image"]),
+    ("Mixing\n(CutMix)", cut),
+]
+fig, ax = plt.subplots(2, 4, figsize=(7.0, 4.4))
+for a, (title, im) in zip(ax.ravel(), panels):
+    a.imshow(im); a.set_title(title, fontsize=8); a.axis("off")
+fig.tight_layout(pad=0.3, h_pad=1.2, w_pad=0.4)
+fig.savefig("results/figures/augmentations_compact.png", dpi=300)
+print("saved compact")
