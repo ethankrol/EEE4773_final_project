@@ -1,14 +1,6 @@
-"""Test-time lighting normalization: move an image's brightness and contrast toward the
-training-set range before it reaches the CNN and SVM. No retraining is needed.
+"""Test-time lighting normalization toward the training set's brightness and contrast.
 
-Modes:
-  none     leave images unchanged
-  gamma    gamma-correct every image so its mean luminance equals the training median
-  stretch  scale every image's contrast around its mean to the training median std
-  both     stretch, then gamma
-  auto     only correct images outside the training range: gamma toward the nearest bound of
-           the 5-95% mean-luminance range, and stretch contrast up to the 5th-percentile std.
-           Typical photos pass through unchanged.
+Modes: none, gamma, stretch, both, auto (only corrects images outside the training range).
 """
 
 import numpy as np
@@ -22,7 +14,7 @@ def luminance(x):
 
 
 def lighting_stats(images):
-    """Training-set statistics that config.LIGHTING stores (computed once, offline)."""
+    """Luminance statistics stored in config.LIGHTING."""
     y = luminance(images.astype(np.float32) / 255.0)
     means, stds = y.mean(axis=(1, 2)), y.std(axis=(1, 2))
     return {"mean_median": float(np.median(means)),
@@ -54,7 +46,7 @@ def _normalize_one(image, mode, stats):
         target = float(np.clip(mean, *stats["mean_range"]))
     else:
         target = mean
-    # mean(x ** g) != mean(x) ** g, so a few fixed-point steps are needed to reach the target
+    # a few gamma steps, since mean(x ** g) != mean(x) ** g
     for _ in range(4):
         if abs(target - mean) < 0.005:
             break

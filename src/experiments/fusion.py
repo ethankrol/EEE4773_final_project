@@ -1,16 +1,6 @@
-"""Choose the CNN/SVM fusion rule and the unknown threshold on out-of-fold predictions.
+"""Choose the CNN/SVM fusion rule and unknown threshold on out-of-fold predictions.
 
     python -m src.experiments.fusion --cnn base --svm hand_hogpca256_bovw
-    python -m src.experiments.fusion --cnn swa --variant swa_ms        # a cnn_cv variant
-    python -m src.experiments.fusion --rule linear                     # deploy the linear rule
-
-Compares the CNN alone, the SVM alone, the linear rule (one weight) and the logistic-regression
-stacker. Stacker scores on the development set are cross-validated (each image is predicted by
-a stacker that was not fit on it), so they are comparable to the CNN/SVM out-of-fold scores.
-The held-out set is only used to report results of choices already made.
-
-Writes results/fusion_<cnn>[_<variant>]_<svm>.json and config.SELECTED_FUSION, which
-`python train.py --finalize` copies into models/fusion.json.
 """
 
 import argparse

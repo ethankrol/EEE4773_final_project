@@ -2,10 +2,6 @@
 
     python test.py --data path/to/data.npy --labels path/to/labels.npy          # easy set
     python test.py --data path/to/data.npy --labels path/to/labels.npy --hard   # allows -1
-
-Data must be in the same format as the training set (N x 224*224*3 uint8, or N x 224 x 224 x 3).
-Outputs predicted labels and confidence scores (saved to predictions.csv) and, if labels are
-given, the weighted F1-score.
 """
 
 import argparse
@@ -20,10 +16,7 @@ from src.ensemble import SceneClassifier
 
 def test(data_path, labels_path=None, hard=False, model_dir=config.MODEL_DIR,
          output_csv="predictions.csv"):
-    """Predict labels (0-4, or -1 for unknown when hard=True) and confidence scores.
-
-    Returns (predicted_labels, confidences, weighted_f1). weighted_f1 is None without labels.
-    """
+    """Return (predicted_labels, confidences, weighted_f1); -1 = unknown when hard=True."""
     images, labels = load_images(data_path, labels_path)
     classifier = SceneClassifier(model_dir)
     predictions, confidences = classifier.predict(images, allow_unknown=hard)

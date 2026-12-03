@@ -1,8 +1,6 @@
 """5-fold CV of SVM variants on the development set + held-out evaluation.
 
-Features (including augmented copies) are extracted once and cached in results/svm_cache.npz-like
-pickles; each fold only refits scaling/PCA/codebook/SVM on its training images.
-Usage: python -m src.experiments.svm_cv
+    python -m src.experiments.svm_cv [variant ...]
 """
 
 import json

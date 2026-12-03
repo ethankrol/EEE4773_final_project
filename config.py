@@ -16,7 +16,7 @@ SEED = 33541943               # same split seed as the classical-CV notebooks
 HOLDOUT_SIZE = 0.20           # fraction kept as an internal held-out test set
 CV_FOLDS = 5
 
-# ---- From-scratch CNN -------------------------------------------------------
+# From-scratch CNN
 CNN = {
     "image_size": 224,                # network input resolution
     "widths": (32, 64, 128, 256),     # filters per residual stage
@@ -40,7 +40,7 @@ CNN = {
     "workers": int(os.environ.get("SLURM_CPUS_PER_TASK", 4)),  # augmentation threads
 }
 
-# ---- Handcrafted-feature SVM -------------------------------------------------
+# Handcrafted-feature SVM
 SVM = {
     "feature_groups": ("lbp", "hsv", "hog"),
     "feature_options": {"lbp_grid": (4, 4), "color_grid": (4, 4)},
@@ -55,8 +55,7 @@ SVM = {
              "radius": 15, "image_size": 160, "descriptors_per_image": 300},
 }
 
-# ---- Test-time lighting normalization (src/lighting.py) ---------------------
-# Statistics of the training images' luminance (src.lighting.lighting_stats on all 627 images).
+# Test-time lighting normalization (training-set luminance stats)
 LIGHTING = {
     "mode": "auto",                   # "none", "gamma", "stretch", "both" or "auto"
     "hard_only": True,                # normalize only with --hard (easy-set predictions unchanged)
@@ -64,10 +63,7 @@ LIGHTING = {
     "std_median": 0.219, "std_range": (0.167, 0.269),     # luminance std: median, 5-95%
 }
 
-# ---- Fusion and unknown detection -------------------------------------------
-# `python -m src.experiments.fusion` picks these on out-of-fold predictions and writes them to
-# SELECTED_FUSION; train.py --finalize copies that file into models/fusion.json. The values
-# below are only used when the file does not exist.
+# Fusion and unknown detection (used only if SELECTED_FUSION is missing)
 SELECTED_FUSION = RESULTS_DIR / "fusion_selected.json"
 FUSION = {
     "rule": "linear",                 # "linear" (one CNN weight) or "stack" (logistic regression)

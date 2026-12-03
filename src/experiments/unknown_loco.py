@@ -1,30 +1,6 @@
-"""Leave-one-class-out (LOCO) evaluation of unknown (-1) detection for the hard test set.
+"""Leave-one-class-out evaluation of unknown (-1) detection.
 
-We have no images of unknown environments, so each known class in turn plays "unknown":
-for class c, a CNN and an SVM are trained on the development images of the other 4 classes,
-and the 126 held-out images are scored. Held-out images of class c must be rejected (-1),
-the others classified. This is the standard open-set protocol of holding out classes
-(Scheirer et al., TPAMI 2013; Neal et al., ECCV 2018).
-
-Reported per score (higher = "known"):
-  AUROC (known vs unknown), and FPR at 95% TPR (fraction of unknowns accepted when 95% of
-  knowns are kept) -- threshold-free comparisons of
-    cnn_msp, svm_msp, fused_msp       maximum softmax probability (Hendrycks & Gimpel 2017)
-    fused_neg_entropy, fused_margin   other functions of the fused probabilities
-    cnn_mahalanobis                   -min class Mahalanobis distance of the CNN's pooled
-                                      features, shared Ledoit-Wolf covariance (Lee et al. 2018)
-    agreement                         fused_msp, halved when CNN and SVM disagree
-  6-class weighted F1 (labels 0-4 and -1) as a function of the keep rate, i.e. the fraction of
-  known images whose score is above the threshold. config.FUSION["unknown_keep_rate"] holds
-  the selected keep rate; fusion.py converts it into a threshold on the 5-class model.
-  The keep-rate thresholds are quantiles of the held-out known scores, so the F1 curve is a
-  slightly optimistic estimate; the AUROCs are not affected.
-
-    python -m src.experiments.unknown_loco                 # CNN (100 epochs) + SVM, ~1 h on CPU
-    python -m src.experiments.unknown_loco --epochs 60     # faster
-    python -m src.experiments.unknown_loco --skip-cnn      # SVM-only scores, ~10 min
-    python -m src.experiments.unknown_loco --image-size 128   # CNN input size (CPU: ~3x faster than 224)
-Per-class results are saved as they finish, so an interrupted run resumes where it stopped.
+    python -m src.experiments.unknown_loco [--epochs 60] [--skip-cnn]
 """
 
 import argparse
@@ -80,7 +56,7 @@ def run_class(c, args, dev_x, dev_y, hold_x, svm_feats, out):
 
         cfg = dict(config.CNN, epochs=args.epochs, image_size=args.image_size)
         model, _ = train_cnn(dev_x[keep], y_local, cfg, seed=c, verbose=0)
-        # the model has 5 outputs; only the 4 trained classes carry probability mass
+        # keep only the 4 trained classes
         p = predict_cnn_proba(model, hold_x, cfg)[:, :len(known)]
         result["cnn"] = p / p.sum(1, keepdims=True)
         features = penultimate_model(model)

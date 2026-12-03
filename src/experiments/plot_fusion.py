@@ -1,10 +1,6 @@
-"""Report figure + table: fusion-weight grid search and final model comparison.
+"""Fusion-weight grid-search figure and final CNN/SVM/fused comparison table.
 
     python -m src.experiments.plot_fusion
-
-Uses saved out-of-sample probabilities only (no training). The SVM is the bag of 5 fold SVMs
-(results/svm_cv/<svm>.npz), as deployed. Writes results/figures/fusion_grid.png and
-results/fusion_comparison.json.
 """
 
 import json
@@ -24,7 +20,6 @@ SVM = "hand_hogpca256_bovw"
 FINAL, FINAL_W = "e300aug", 0.75   # 224 px, 300 epochs + weather/lighting augmentation
 GRID = np.round(np.linspace(0, 1, 21), 2)
 
-# reference palette (dataviz skill): categorical slots 1-2, blue sequential ramp, text inks
 BLUE, ORANGE = "#257de0", "#f47230"
 INK, INK2, GRIDC, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SEQ = LinearSegmentedColormap.from_list(
@@ -41,13 +36,12 @@ def main():
     c = np.load(config.RESULTS_DIR / f"cnn_{FINAL}" / "probabilities.npz")
     cv = np.array([wf1(y, fuse(c["oof"], svm["oof"], w)) for w in GRID])
     ho = np.array([wf1(hy, fuse(c["holdout"], svm["holdout"], w)) for w in GRID])
-    # per-fold scores: each fold's ~100 validation images (same folds for CNN and SVM)
     folds = [np.load(config.RESULTS_DIR / f"cnn_{FINAL}" / f"fold{k}.npz")["val_idx"]
              for k in range(config.CV_FOLDS)]
     per_fold = np.array([[wf1(y[v], fuse(c["oof"][v], svm["oof"][v], w)) for w in GRID]
                          for v in folds])
 
-    # ---- comparison table for the final CNN recipe
+    # comparison table
     rows = {"CNN only": (c["oof"], c["holdout"]), "SVM only (bag of 5)": (svm["oof"], svm["holdout"]),
             f"Fused (w = {FINAL_W})": (fuse(c["oof"], svm["oof"], FINAL_W),
                                        fuse(c["holdout"], svm["holdout"], FINAL_W))}
@@ -62,7 +56,7 @@ def main():
               f"{r['cv']['log_loss']:8.3f} | {r['holdout']['weighted_f1']:7.3f} "
               f"{r['holdout']['accuracy']:7.3f}")
 
-    # ---- figure: (a) weight curve, (b) heatmap of the same search per CV fold
+    # figure: (a) weight curve, (b) heatmap
     plt.rcParams.update({"font.size": 8, "axes.edgecolor": AXIS, "axes.labelcolor": INK2,
                          "xtick.color": INK2, "ytick.color": INK2, "text.color": INK})
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.6), gridspec_kw={"width_ratios": [1, 1.3]})

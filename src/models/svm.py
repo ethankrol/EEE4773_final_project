@@ -1,9 +1,4 @@
-"""Handcrafted-feature SVM: RBF kernel on LBP/HSV/HOG + chi-squared kernel on spatial BoVW.
-
-Builds on the classical-CV pipeline (group-balanced LBP+HSV+HOG RBF SVM, 0.796 CV macro-F1)
-and adds a dense-DAISY spatial-pyramid bag-of-visual-words channel. The two kernels are
-summed (a simple multiple-kernel SVM) and probabilities come from Platt scaling.
-"""
+"""Handcrafted-feature SVM: RBF kernel on LBP/HSV/HOG + chi-squared kernel on spatial BoVW."""
 
 import numpy as np
 from sklearn.decomposition import PCA
@@ -19,7 +14,7 @@ from src.preprocessing import augment_training_images
 
 
 def extract_features(images, cfg=config.SVM):
-    """Raw per-image features (deterministic, so they can be cached across CV folds)."""
+    """Raw per-image features (handcrafted groups + dense DAISY descriptors)."""
     feats = {"hand": extract_feature_dataset(images, cfg["feature_groups"],
                                              **cfg["feature_options"])}
     if cfg["use_bovw"]:
@@ -53,7 +48,6 @@ class SceneSvm:
         self.cfg = cfg
         self.seed = seed
 
-    # ----------------------------------------------------------------- feature level
     def _hand_matrix(self, hand, fit=False):
         blocks = []
         if fit:
@@ -68,8 +62,7 @@ class SceneSvm:
                 if fit:
                     self.pcas_[group] = PCA(pca_dims, random_state=self.seed).fit(values)
                 values = self.pcas_[group].transform(values)
-            # Balance group influence: every block gets unit total variance. (Equals the
-            # original 1/sqrt(dims) for standardised blocks, but stays correct after PCA.)
+            # scale each feature group to unit total variance
             if fit:
                 self.group_norms_[group] = float(np.sqrt(values.var(axis=0).sum()))
             blocks.append(values / self.group_norms_[group])
@@ -111,7 +104,6 @@ class SceneSvm:
         bovw = self.bovw_.transform(feats["daisy"]) if "daisy" in feats else None
         return self.classifier_.predict_proba(self._kernel(hand, bovw))
 
-    # ----------------------------------------------------------------- image level
     def fit(self, images, labels):
         images, labels = augment_training_images(
             images, labels, copies_per_image=self.cfg["augmentation_copies"], seed=self.seed)
@@ -123,12 +115,11 @@ class SceneSvm:
     def compact(self):
         """Drop training rows that are not support vectors (smaller saved model)."""
         sv = self.classifier_.support_
-        # Only support-vector columns of the kernel matter at prediction time.
         self.hand_train_ = self.hand_train_[sv]
         if self.bovw_train_ is not None:
             self.bovw_train_ = self.bovw_train_[sv]
         self.classifier_ = _SupportVectorView(self.classifier_)
-        # float32 storage halves the file size (~40 MB) without changing predictions
+        # float32 halves the file size
         self.hand_train_ = self.hand_train_.astype(np.float32)
         if self.bovw_train_ is not None:
             self.bovw_train_ = self.bovw_train_.astype(np.float32)
@@ -138,7 +129,7 @@ class SceneSvm:
 
 
 class _SupportVectorView:
-    """Wraps a fitted precomputed-kernel SVC so it accepts kernels against support vectors only."""
+    """Fitted SVC that only needs kernel values against its support vectors."""
 
     def __init__(self, svc):
         self.svc = svc
@@ -152,18 +143,14 @@ class _SupportVectorView:
 
 
 def fit_svm_bag(images, labels, cfg=config.SVM, bag_size=5, seed=config.SEED):
-    """Fit `bag_size` SVMs, member i on all images except stratified fold i (plus their
-    augmented copies). Their averaged probabilities match the out-of-fold SVM probabilities
-    the fusion rule is tuned on (scale and calibration) better than one SVM fit on everything.
-    Features are extracted once and shared by all members.
-    """
+    """Fit `bag_size` SVMs, each on all images except one stratified fold."""
     from sklearn.model_selection import StratifiedKFold
 
     copies = cfg["augmentation_copies"]
     all_x, all_y = augment_training_images(images, labels, copies_per_image=copies, seed=seed)
     feats = extract_features(all_x, cfg)
     n = len(images)
-    source = np.concatenate([np.arange(n), np.repeat(np.arange(n), copies)])  # original index
+    source = np.concatenate([np.arange(n), np.repeat(np.arange(n), copies)])
     members = []
     folds = StratifiedKFold(bag_size, shuffle=True, random_state=seed).split(np.zeros(n), labels)
     for i, (train_idx, _) in enumerate(folds):

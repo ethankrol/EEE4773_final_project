@@ -1,12 +1,6 @@
-"""Single SVM vs. a bag of cross-validation-fold SVMs at deployment time.
+"""Held-out comparison of one SVM vs. a bag of CV-fold SVMs, alone and fused.
 
-The fusion weight / stacker is tuned on out-of-fold probabilities, and svm_cv reports the
-held-out score of the *average of 5 fold SVMs*. The deployed model, however, used to be one
-SVM fit on all images, whose Platt-scaled probabilities can be scaled differently. This
-experiment measures, on the held-out set, both SVM options alone and fused with the CNN.
-
-    python -m src.experiments.svm_bagging --cnn base --weight 0.55     # 128-px CNN
-    python -m src.experiments.svm_bagging --cnn res224                 # 224-px CNN, config weight
+    python -m src.experiments.svm_bagging --cnn res224
 """
 
 import argparse

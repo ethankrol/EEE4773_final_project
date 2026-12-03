@@ -1,9 +1,4 @@
-"""Dense-DAISY bag of visual words with a spatial pyramid (Lazebnik et al., CVPR 2006).
-
-The codebook is learned with k-means on the training images only, so nothing pretrained
-is used. Each image becomes a concatenation of L1-normalised visual-word histograms over
-1x1, 2x2 and 4x4 grids, suitable for a chi-squared kernel SVM.
-"""
+"""Dense-DAISY bag of visual words with a spatial pyramid."""
 
 import cv2
 import numpy as np
@@ -61,7 +56,7 @@ class SpatialPyramidBoVW:
             hist = np.bincount(cell_id * k + words, minlength=level * level * k)
             hist = hist.reshape(level * level, k).astype(np.float32)
             hist /= max(hist.sum(), 1.0)
-            # Lazebnik weighting: finer levels count more (1/4, 1/4, 1/2 for 3 levels)
+            # finer pyramid levels count more
             blocks.append(hist.ravel() * self._level_weight(level))
         return np.concatenate(blocks)
 
