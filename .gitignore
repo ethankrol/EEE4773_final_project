@@ -4,8 +4,8 @@ results/svm_cache/
 results/svm_dev.joblib
 __pycache__/
 *.pyc
-/models/
 logs/
 predictions.csv
 results/train_final.log
 results/svm_dev_bag*.joblib
+/models_backup/

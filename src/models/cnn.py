@@ -223,7 +223,7 @@ def fit_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=
     model = build_cnn(cfg)
     data = AugmentedSequence(images, labels, cfg, seed=seed)
     steps = cfg["epochs"] * len(data)
-    warmup = min(cfg["warmup_epochs"], cfg["epochs"] // 5) * len(data)  # short runs: less warmup
+    warmup = min(cfg["warmup_epochs"], cfg["epochs"] // 5) * len(data)  
     schedule = keras.optimizers.schedules.CosineDecay(
         initial_learning_rate=cfg["learning_rate"] / 10, decay_steps=steps - warmup,
         warmup_target=cfg["learning_rate"], warmup_steps=warmup, alpha=0.01)
@@ -231,7 +231,7 @@ def fit_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=
         optimizer=keras.optimizers.AdamW(schedule, weight_decay=cfg["weight_decay"]),
         loss=keras.losses.CategoricalCrossentropy(label_smoothing=cfg["label_smoothing"]),
         metrics=["accuracy"],
-        jit_compile=False)  # XLA on GPU intermittently fails with CUDNN_STATUS_EXECUTION_FAILED
+        jit_compile=False) 
     validation = None
     if val_images is not None:
         validation = (resize_batch(val_images, cfg["image_size"]),

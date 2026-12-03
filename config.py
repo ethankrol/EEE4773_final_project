@@ -22,7 +22,7 @@ CNN = {
     "widths": (32, 64, 128, 256),     # filters per residual stage
     "blocks_per_stage": 2,
     "dropout": 0.3,
-    "epochs": 150,
+    "epochs": 300,
     "batch_size": 32,
     "learning_rate": 2e-3,
     "weight_decay": 5e-4,
@@ -36,7 +36,7 @@ CNN = {
     "tta_scales": (1.0,),             # central-crop fractions viewed at test time, e.g. (1.0, 0.8)
     "swa": False,                     # average weights over the last epochs (+ BN recalibration)
     "swa_start": 0.75,                # ... starting at this fraction of training
-    "extra_aug": False,               # + weather (fog/rain/snow/shadow/flare) and strong lighting
+    "extra_aug": True,                # + weather (fog/rain/snow/shadow/flare) and strong lighting
     "workers": int(os.environ.get("SLURM_CPUS_PER_TASK", 4)),  # augmentation threads
 }
 
