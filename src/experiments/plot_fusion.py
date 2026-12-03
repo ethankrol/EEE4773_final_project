@@ -65,7 +65,7 @@ def main():
     # ---- figure: (a) weight curve, (b) heatmap of the same search per CV fold
     plt.rcParams.update({"font.size": 8, "axes.edgecolor": AXIS, "axes.labelcolor": INK2,
                          "xtick.color": INK2, "ytick.color": INK2, "text.color": INK})
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.1), gridspec_kw={"width_ratios": [1, 1.3]})
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.6), gridspec_kw={"width_ratios": [1, 1.3]})
     a.plot(GRID, cv, color=BLUE, lw=2, marker="o", ms=3.5, label="CV (501, out-of-fold)")
     a.plot(GRID, ho, color=ORANGE, lw=2, ls="--", marker="s", ms=3.5, label="Held-out (126)")
     k = int(np.argmin(np.abs(GRID - FINAL_W)))
@@ -83,23 +83,26 @@ def main():
     a.set_xlim(-0.03, 1.03)
     a.legend(frameon=False, fontsize=7, loc="lower center")
 
-    cols = np.array([0.0, 0.25, 0.5, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1.0])
+    cols = np.array([0.0, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0])
     idx = [int(np.argmin(np.abs(GRID - w))) for w in cols]
-    sub = np.vstack([per_fold, cv, ho])[:, idx]
-    row_names = [f"Fold {k + 1}" for k in range(len(folds))] + ["All CV (501)", "Held-out (126)"]
+    sub = np.vstack([cv, ho])[:, idx]
+    row_names = ["CV\n(501 images)", "Held-out\n(126 images)"]
     im = b.imshow(sub, cmap=SEQ, aspect="auto", vmin=sub.min(), vmax=sub.max())
     for r in range(sub.shape[0]):
         best = int(np.argmax(sub[r]))
         for cc in range(sub.shape[1]):
             v = sub[r, cc]
             dark = (v - sub.min()) / (sub.max() - sub.min()) > 0.55
-            b.text(cc, r, f"{v:.3f}".lstrip("0"), ha="center", va="center", fontsize=6,
+            b.text(cc, r, f"{v:.3f}".lstrip("0"), ha="center", va="center", fontsize=7.5,
                    color="#ffffff" if dark else INK, fontweight="bold" if cc == best else "normal")
-    b.set_xticks(range(len(cols)), [f"{w:g}" for w in cols], fontsize=6.5)
-    b.set_yticks(range(len(row_names)), row_names, fontsize=7)
-    b.axhline(len(folds) - 0.5, color=INK, lw=1.2)
+    b.set_xticks(range(len(cols)), ["0\n(SVM)" if w == 0 else "1\n(CNN)" if w == 1 else f"{w:g}"
+                                    for w in cols], fontsize=7)
+    b.set_yticks(range(len(row_names)), row_names, fontsize=7.5)
+    b.set_ylabel("Evaluation set")
+    ci = list(cols).index(FINAL_W)
+    b.add_patch(plt.Rectangle((ci - 0.5, -0.5), 1, len(row_names), fill=False, ec=ORANGE, lw=2.5, zorder=5, clip_on=False))
     b.set_xlabel("CNN weight w")
-    b.set_title("(b) Weighted F1 per fold (bold = row best)", fontsize=8.5, color=INK)
+    b.set_title(f"(b) Weighted F1 by weight (box = chosen w = {FINAL_W})", fontsize=8.5, color=INK)
     for s in b.spines.values():
         s.set_visible(False)
     b.set_xticks(np.arange(-0.5, len(cols)), minor=True)
@@ -111,7 +114,7 @@ def main():
     cb.ax.tick_params(labelsize=6.5)
     fig.tight_layout(pad=0.4, w_pad=1.2)
     out = config.RESULTS_DIR / "figures" / "fusion_grid.png"
-    fig.savefig(out, dpi=300)
+    fig.savefig(out, dpi=300, bbox_inches="tight", pad_inches=0.03)
     print(f"saved {out}")
 
     json.dump({"grid": GRID.tolist(), "cnn": FINAL, "cv": cv.tolist(), "holdout": ho.tolist(),
