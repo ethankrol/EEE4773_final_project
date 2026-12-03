@@ -21,12 +21,7 @@ import config  # noqa: E402
 from src.ensemble import fuse  # noqa: E402
 
 SVM = "hand_hogpca256_bovw"
-VARIANTS = {  # results/cnn_<tag>: label shown in the figure
-    "base": "128 px\n150 ep",
-    "res224": "224 px\n150 ep",
-    "e300aug": "224 px, 300 ep\n+ extra aug (final)",
-}
-FINAL, FINAL_W = "e300aug", 0.75
+FINAL, FINAL_W = "e300aug", 0.75   # 224 px, 300 epochs + weather/lighting augmentation
 GRID = np.round(np.linspace(0, 1, 21), 2)
 
 # reference palette (dataviz skill): categorical slots 1-2, blue sequential ramp, text inks
@@ -43,14 +38,16 @@ def wf1(y, p):
 def main():
     svm = np.load(config.RESULTS_DIR / "svm_cv" / f"{SVM}.npz")
     y, hy = svm["dev_labels"], svm["holdout_labels"]
-    cnn = {t: np.load(config.RESULTS_DIR / f"cnn_{t}" / "probabilities.npz") for t in VARIANTS}
-
-    cv = np.array([[wf1(y, fuse(cnn[t]["oof"], svm["oof"], w)) for w in GRID] for t in VARIANTS])
-    ho = np.array([[wf1(hy, fuse(cnn[t]["holdout"], svm["holdout"], w)) for w in GRID]
-                   for t in VARIANTS])
+    c = np.load(config.RESULTS_DIR / f"cnn_{FINAL}" / "probabilities.npz")
+    cv = np.array([wf1(y, fuse(c["oof"], svm["oof"], w)) for w in GRID])
+    ho = np.array([wf1(hy, fuse(c["holdout"], svm["holdout"], w)) for w in GRID])
+    # per-fold scores: each fold's ~100 validation images (same folds for CNN and SVM)
+    folds = [np.load(config.RESULTS_DIR / f"cnn_{FINAL}" / f"fold{k}.npz")["val_idx"]
+             for k in range(config.CV_FOLDS)]
+    per_fold = np.array([[wf1(y[v], fuse(c["oof"][v], svm["oof"][v], w)) for w in GRID]
+                         for v in folds])
 
     # ---- comparison table for the final CNN recipe
-    c = cnn[FINAL]
     rows = {"CNN only": (c["oof"], c["holdout"]), "SVM only (bag of 5)": (svm["oof"], svm["holdout"]),
             f"Fused (w = {FINAL_W})": (fuse(c["oof"], svm["oof"], FINAL_W),
                                        fuse(c["holdout"], svm["holdout"], FINAL_W))}
@@ -65,22 +62,21 @@ def main():
               f"{r['cv']['log_loss']:8.3f} | {r['holdout']['weighted_f1']:7.3f} "
               f"{r['holdout']['accuracy']:7.3f}")
 
-    # ---- figure: (a) weight curve for the final recipe, (b) heatmap over CNN variants
+    # ---- figure: (a) weight curve, (b) heatmap of the same search per CV fold
     plt.rcParams.update({"font.size": 8, "axes.edgecolor": AXIS, "axes.labelcolor": INK2,
                          "xtick.color": INK2, "ytick.color": INK2, "text.color": INK})
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw={"width_ratios": [1, 1.3]})
-    i = list(VARIANTS).index(FINAL)
-    a.plot(GRID, cv[i], color=BLUE, lw=2, marker="o", ms=3.5, label="CV (501, out-of-fold)")
-    a.plot(GRID, ho[i], color=ORANGE, lw=2, ls="--", marker="s", ms=3.5, label="Held-out (126)")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.1), gridspec_kw={"width_ratios": [1, 1.3]})
+    a.plot(GRID, cv, color=BLUE, lw=2, marker="o", ms=3.5, label="CV (501, out-of-fold)")
+    a.plot(GRID, ho, color=ORANGE, lw=2, ls="--", marker="s", ms=3.5, label="Held-out (126)")
     k = int(np.argmin(np.abs(GRID - FINAL_W)))
     a.axvline(FINAL_W, color=AXIS, lw=1, zorder=0)
-    a.annotate(f"chosen w = {FINAL_W}\nCV {cv[i, k]:.3f}", (FINAL_W, cv[i, k]),
+    a.annotate(f"chosen w = {FINAL_W}\nCV {cv[k]:.3f}", (FINAL_W, cv[k]),
                xytext=(0.30, 0.80), fontsize=7, color=INK,
                arrowprops=dict(arrowstyle="-", color=INK2, lw=0.8))
     a.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0\n(SVM only)", "0.25", "0.5", "0.75", "1\n(CNN only)"])
     a.set_xlabel("CNN weight w")
     a.set_ylabel("Weighted F1")
-    a.set_title("(a) Grid search over w (final CNN)", fontsize=8.5, color=INK)
+    a.set_title("(a) Fusion-weight grid search", fontsize=8.5, color=INK)
     a.grid(axis="y", color=GRIDC, lw=0.6)
     a.set_axisbelow(True)
     a.spines[["top", "right"]].set_visible(False)
@@ -89,7 +85,8 @@ def main():
 
     cols = np.array([0.0, 0.25, 0.5, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1.0])
     idx = [int(np.argmin(np.abs(GRID - w))) for w in cols]
-    sub = cv[:, idx]
+    sub = np.vstack([per_fold, cv, ho])[:, idx]
+    row_names = [f"Fold {k + 1}" for k in range(len(folds))] + ["All CV (501)", "Held-out (126)"]
     im = b.imshow(sub, cmap=SEQ, aspect="auto", vmin=sub.min(), vmax=sub.max())
     for r in range(sub.shape[0]):
         best = int(np.argmax(sub[r]))
@@ -99,13 +96,14 @@ def main():
             b.text(cc, r, f"{v:.3f}".lstrip("0"), ha="center", va="center", fontsize=6,
                    color="#ffffff" if dark else INK, fontweight="bold" if cc == best else "normal")
     b.set_xticks(range(len(cols)), [f"{w:g}" for w in cols], fontsize=6.5)
-    b.set_yticks(range(len(VARIANTS)), list(VARIANTS.values()), fontsize=7)
+    b.set_yticks(range(len(row_names)), row_names, fontsize=7)
+    b.axhline(len(folds) - 0.5, color=INK, lw=1.2)
     b.set_xlabel("CNN weight w")
-    b.set_title("(b) CV weighted F1 by CNN recipe (bold = best)", fontsize=8.5, color=INK)
+    b.set_title("(b) Weighted F1 per fold (bold = row best)", fontsize=8.5, color=INK)
     for s in b.spines.values():
         s.set_visible(False)
     b.set_xticks(np.arange(-0.5, len(cols)), minor=True)
-    b.set_yticks(np.arange(-0.5, len(VARIANTS)), minor=True)
+    b.set_yticks(np.arange(-0.5, len(row_names)), minor=True)
     b.grid(which="minor", color="#ffffff", lw=2)
     b.tick_params(which="minor", length=0)
     cb = fig.colorbar(im, ax=b, fraction=0.04, pad=0.02)
@@ -116,7 +114,8 @@ def main():
     fig.savefig(out, dpi=300)
     print(f"saved {out}")
 
-    json.dump({"grid": GRID.tolist(), "variants": VARIANTS, "cv": cv.tolist(), "holdout": ho.tolist(),
+    json.dump({"grid": GRID.tolist(), "cnn": FINAL, "cv": cv.tolist(), "holdout": ho.tolist(),
+               "per_fold": per_fold.tolist(),
                "final": {"cnn": FINAL, "cnn_weight": FINAL_W, "table": table}},
               open(config.RESULTS_DIR / "fusion_comparison.json", "w"), indent=2)
 
