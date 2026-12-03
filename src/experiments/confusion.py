@@ -1,13 +1,6 @@
-"""Confusion matrices for the CNN, the SVM and the fused model (report figures).
+"""Confusion matrices for the CNN, SVM and fused model from saved probabilities.
 
-    python -m src.experiments.confusion                       # 224-px CNN, weight from config
-    python -m src.experiments.confusion --cnn base --weight 0.55
-
-Uses saved out-of-sample probabilities only (no training):
-  CV       out-of-fold predictions on the 501 development images
-  held-out fold-ensemble predictions on the 126 held-out images (SVM = bag of 5 fold SVMs,
-           as deployed)
-Writes results/figures/confusion_<split>.png and results/confusion_<cnn>.json.
+    python -m src.experiments.confusion --cnn res224 --weight 0.75
 """
 
 import argparse

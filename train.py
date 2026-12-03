@@ -1,16 +1,9 @@
 """Train the final campus-scene model (CNN ensemble + handcrafted SVM) from scratch.
 
-    python train.py                      # everything, sequentially (uses config.py)
-    python train.py --data data/data_train.npy --labels data/labels_train.npy --out models
-
-Split into parallel jobs (e.g. a SLURM array on HiPerGator, see hpc/):
-    python train.py --cnn-seed 3         # train only CNN #3 -> models/cnn_3.keras
-    python train.py --svm-only           # train only the SVM(s) -> models/svm*.joblib
-    python train.py --finalize           # write models/fusion.json from the saved models
-
-Hyperparameters live in config.py. The fusion rule and unknown threshold are chosen by
-cross-validation (python -m src.experiments.fusion -> results/fusion_selected.json) and copied
-into models/fusion.json by finalize().
+    python train.py                # everything (settings in config.py)
+    python train.py --cnn-seed 3   # only CNN #3
+    python train.py --svm-only     # only the SVM(s)
+    python train.py --finalize     # only write models/fusion.json
 """
 
 import argparse
@@ -28,10 +21,7 @@ from src.data import load_images
 def train(data_path=config.DATA_PATH, labels_path=config.LABELS_PATH,
           out_dir=config.MODEL_DIR, cnn_seeds=None, train_svm=True,
           cnn_cfg=None, svm_cfg=None, fusion=None):
-    """Train models on the full labelled set, save them to `out_dir`, write fusion.json.
-
-    cnn_seeds: which ensemble members to train (default: all of config.CNN["ensemble_size"]).
-    """
+    """Train the CNN ensemble and SVM on all labelled images and save them to `out_dir`."""
     cnn_cfg = dict(config.CNN, **(cnn_cfg or {}))
     svm_cfg = dict(config.SVM, **(svm_cfg or {}))
     fusion = dict(config.FUSION, **(fusion or {}))
@@ -71,7 +61,7 @@ def train(data_path=config.DATA_PATH, labels_path=config.LABELS_PATH,
 
 
 def save_inference_model(model, path):
-    """Save weights + architecture only (no optimizer state): about 3x smaller files."""
+    """Save the model without optimizer state (about 3x smaller)."""
     import keras
 
     clean = keras.models.clone_model(model)
@@ -80,11 +70,7 @@ def save_inference_model(model, path):
 
 
 def finalize(out_dir=config.MODEL_DIR, cnn_cfg=None, fusion=None, svm_cfg=None):
-    """Write fusion.json listing the saved models and the fusion settings; test.py reads it.
-
-    Fusion settings come from config.SELECTED_FUSION (written by src.experiments.fusion) when
-    it exists, otherwise from config.FUSION.
-    """
+    """Write fusion.json listing the saved models and fusion settings (read by test.py)."""
     cnn_cfg = dict(config.CNN, **(cnn_cfg or {}))
     svm_cfg = dict(config.SVM, **(svm_cfg or {}))
     fusion = dict(config.FUSION, **(fusion or {}))

@@ -1,21 +1,8 @@
 """5-fold CV of the from-scratch CNN on the development set + held-out evaluation.
 
-    python -m src.experiments.cnn_cv --tag base                 # all folds sequentially
-    python -m src.experiments.cnn_cv --tag base --fold 2        # one fold (SLURM array job)
-    python -m src.experiments.cnn_cv --tag base --merge         # combine finished folds
-
-Ablation flags (each run needs its own --tag):
-    --epochs N  --image-size N  --mix-prob P  --label-smoothing S  --no-aug  --no-tta  --extra-aug
-    --swa [--swa-start F]      also evaluate stochastic weight averaging (+ BN recalibration)
-    --tta-scales 1.0 0.8       also evaluate multi-scale (zoomed central crop) test-time views
-
-One run scores every inference variant from the same trained networks:
-    final_flip  final-epoch weights, flip TTA          (= the baseline recipe)
-    final_ms    final-epoch weights, multi-scale + flip TTA
-    swa_flip    SWA weights, flip TTA
-    swa_ms      SWA weights, multi-scale + flip TTA
-Saves out-of-fold probabilities (for fusion tuning) and fold-ensemble held-out probabilities,
-per variant (probabilities_<variant>.npz); probabilities.npz holds the variant the flags select.
+    python -m src.experiments.cnn_cv --tag base             # all folds
+    python -m src.experiments.cnn_cv --tag base --fold 2    # one fold
+    python -m src.experiments.cnn_cv --tag base --merge     # combine finished folds
 """
 
 import argparse

@@ -1,12 +1,6 @@
-"""Re-score the fold models of a finished cnn_cv run with other test-time views (no retraining).
+"""Re-score finished cnn_cv fold models with flip vs. multi-scale test-time views.
 
     python -m src.experiments.tta_eval --tag res224 --tta-scales 1.0 0.8
-
-Loads results/cnn_<tag>/cnn_fold*.keras, predicts each fold's validation images and the
-held-out set with flip TTA and with the requested multi-scale views, and writes
-probabilities_flip.npz / probabilities_ms.npz next to them (usable with
-`src.experiments.fusion --cnn <tag> --variant ms`). Prints a paired comparison on all
-out-of-sample images: the views are scored by the same networks, so training randomness cancels.
 """
 
 import argparse
@@ -23,7 +17,7 @@ from src.models.cnn import predict_cnn_proba
 
 
 def mcnemar_p(wins, losses):
-    """Exact two-sided McNemar test: binomial test of `wins` out of `wins + losses` at p = 0.5."""
+    """Exact two-sided McNemar test p-value."""
     n, k = wins + losses, min(wins, losses)
     if n == 0:
         return 1.0

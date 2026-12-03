@@ -10,10 +10,9 @@ from keras import layers
 
 import config
 
-BN_MOMENTUM = 0.9  # default 0.99 adapts too slowly with ~16 steps per epoch
+BN_MOMENTUM = 0.9  # default 0.99 is too slow with few steps per epoch
 
 
-# --------------------------------------------------------------------------- model
 def _residual_block(x, filters, stride, weight_decay):
     """Basic residual block: conv-BN-ReLU-conv-BN + shortcut."""
     reg = keras.regularizers.l2(weight_decay) if weight_decay else None
@@ -32,11 +31,7 @@ def _residual_block(x, filters, stride, weight_decay):
 
 
 def build_cnn(cfg=config.CNN, num_classes=config.NUM_CLASSES):
-    """Small ResNet: stem -> residual stages -> global average pooling -> softmax.
-
-    Input is uint8-range RGB (0-255); normalisation is inside the model so raw pixels
-    can never reach the convolutions un-scaled.
-    """
+    """Small ResNet: stem -> residual stages -> global average pooling -> softmax."""
     size = cfg["image_size"]
     inputs = keras.Input((size, size, 3))
     x = layers.Rescaling(1.0 / 127.5, offset=-1.0)(inputs)
@@ -53,13 +48,8 @@ def build_cnn(cfg=config.CNN, num_classes=config.NUM_CLASSES):
     return keras.Model(inputs, outputs, name="campus_resnet")
 
 
-# --------------------------------------------------------------------------- data
 def make_train_augmentation(size, extra=False):
-    """Geometric, photometric and corruption augmentations (robustness for the hard set).
-
-    extra=True adds weather effects and strong lighting changes, applied to every class
-    (outdoor-only weather would teach the model that "weather means outdoor").
-    """
+    """Training augmentations; extra=True adds weather and strong lighting changes."""
     extra_ops = [
         A.OneOf([
             A.RandomFog(fog_coef_range=(0.1, 0.35), alpha_coef=0.08),
@@ -99,7 +89,7 @@ def make_train_augmentation(size, extra=False):
 
 
 def resize_batch(images, size):
-    """Deterministic area-resize of uint8 images to the network resolution (float32)."""
+    """Resize uint8 images to the network resolution (float32)."""
     return np.stack([cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA)
                      for im in images]).astype(np.float32)
 
@@ -151,15 +141,8 @@ def _cutmix(x, y, cfg, rng):
     return x, lam * y + (1 - lam) * y[perm]
 
 
-# --------------------------------------------------------------------------- weight averaging
 class WeightAverager(keras.callbacks.Callback):
-    """Stochastic Weight Averaging (Izmailov et al., UAI 2018) over the last epochs.
-
-    Keeps a running mean of the weights at the end of every epoch from `start_epoch` on.
-    With ~13 noisy steps per epoch and MixUp/CutMix, the last-epoch weights jump around
-    (train accuracy swings 0.82-0.94 between consecutive epochs); their average sits in a
-    flatter region of the loss, which usually generalises better on small datasets.
-    """
+    """Stochastic Weight Averaging: running mean of the weights from `start_epoch` on."""
 
     def __init__(self, start_epoch):
         super().__init__()
@@ -184,26 +167,18 @@ class WeightAverager(keras.callbacks.Callback):
 
 
 def recalibrate_batchnorm(model, images, cfg, passes=3, batch_size=32, seed=0):
-    """Recompute BN running mean/variance with forward passes over clean training images.
-
-    Averaged weights do not match the running statistics accumulated during training, so
-    SWA needs this step. Clean (un-augmented) images also match the test-time input.
-    """
+    """Recompute BatchNorm statistics with forward passes over clean training images."""
     x = resize_batch(images, cfg["image_size"])
     rng = np.random.default_rng(seed)
     for _ in range(passes):
         order = rng.permutation(len(x))
         for i in range(0, len(x) - batch_size + 1, batch_size):
-            model(x[order[i:i + batch_size]], training=True)  # updates BN moving stats only
+            model(x[order[i:i + batch_size]], training=True)
 
 
-# --------------------------------------------------------------------------- train / predict
 def train_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=None,
               verbose=2):
-    """Train one CNN from scratch; returns (model, history).
-
-    If cfg["swa"] is set, the returned model carries the SWA-averaged weights.
-    """
+    """Train one CNN from scratch; returns (model, history)."""
     model, history, averager = fit_cnn(images, labels, cfg, seed, val_images, val_labels, verbose)
     if averager is not None:
         averager.apply(model, images, cfg)
@@ -212,18 +187,13 @@ def train_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_label
 
 def fit_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=None,
             verbose=2):
-    """Train one CNN from scratch with a fixed cosine schedule.
-
-    Returns (model with final-epoch weights, history, WeightAverager or None). The final
-    weights are kept (no checkpoint selection), so validation data is only monitored, never
-    used to choose the model.
-    """
+    """Train one CNN with a cosine schedule; returns (model, history, averager or None)."""
     _enable_gpu_memory_growth()
     keras.utils.set_random_seed(seed)
     model = build_cnn(cfg)
     data = AugmentedSequence(images, labels, cfg, seed=seed)
     steps = cfg["epochs"] * len(data)
-    warmup = min(cfg["warmup_epochs"], cfg["epochs"] // 5) * len(data)  
+    warmup = min(cfg["warmup_epochs"], cfg["epochs"] // 5) * len(data)
     schedule = keras.optimizers.schedules.CosineDecay(
         initial_learning_rate=cfg["learning_rate"] / 10, decay_steps=steps - warmup,
         warmup_target=cfg["learning_rate"], warmup_steps=warmup, alpha=0.01)
@@ -231,7 +201,7 @@ def fit_cnn(images, labels, cfg=config.CNN, seed=0, val_images=None, val_labels=
         optimizer=keras.optimizers.AdamW(schedule, weight_decay=cfg["weight_decay"]),
         loss=keras.losses.CategoricalCrossentropy(label_smoothing=cfg["label_smoothing"]),
         metrics=["accuracy"],
-        jit_compile=False) 
+        jit_compile=False)
     validation = None
     if val_images is not None:
         validation = (resize_batch(val_images, cfg["image_size"]),
@@ -251,7 +221,7 @@ def _enable_gpu_memory_growth():
     for gpu in tf.config.list_physical_devices("GPU"):
         try:
             tf.config.experimental.set_memory_growth(gpu, True)
-        except RuntimeError:  # already initialised
+        except RuntimeError:
             pass
 
 
@@ -266,10 +236,7 @@ def center_crop(images, fraction):
 
 
 def tta_views(images, cfg):
-    """Test-time views: each scale in cfg["tta_scales"] (central crop, then resized, cut from
-    the full 224-px image so zoomed views keep detail), plus their mirror images if cfg["tta"].
-    Training uses RandomResizedCrop(scale 0.35-1), so zoomed-in views are in-distribution.
-    """
+    """Test-time views: a central crop per scale in cfg["tta_scales"], plus flips if cfg["tta"]."""
     views = []
     for fraction in cfg.get("tta_scales", (1.0,)):
         x = resize_batch(center_crop(images, fraction), cfg["image_size"])
@@ -289,7 +256,7 @@ def predict_cnn_proba(models, images, cfg=config.CNN):
 
 
 def penultimate_model(model):
-    """Model mapping the input to the global-average-pooled features (for OOD scoring)."""
+    """Model that outputs the global-average-pooled features."""
     pool = next(layer for layer in model.layers
                 if isinstance(layer, keras.layers.GlobalAveragePooling2D))
     return keras.Model(model.inputs, pool.output)

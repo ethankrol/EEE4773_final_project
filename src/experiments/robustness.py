@@ -1,10 +1,6 @@
-"""Robustness of CNN, SVM and fused model to corruptions on the held-out set.
+"""Robustness of the CNN, SVM and fused model to corruptions on the held-out set.
 
-Uses the CNN fold models from a CV run (each trained on 80% of the dev set) and an SVM fit on
-the whole dev set (or a bag of SVMs if config.SVM["bag_size"] > 1), so the held-out images are
-never seen in training. Fusion follows results/fusion_selected.json (stacker or linear) unless
---weight is given.
-Usage: python -m src.experiments.robustness --cnn base [--weight 0.5]
+    python -m src.experiments.robustness --cnn base [--weight 0.5]
 """
 
 import argparse

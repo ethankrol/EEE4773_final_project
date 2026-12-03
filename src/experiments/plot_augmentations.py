@@ -39,7 +39,7 @@ fig.tight_layout(rect=(0, 0.02, 1, 1))
 fig.savefig("results/figures/augmentations.png", dpi=200)
 print("saved")
 
-# ---- compact version: one image, one example per augmentation category (single-column figure)
+# compact version: one example per augmentation category
 img = cv2.resize(x[idx[3]], (S, S), interpolation=cv2.INTER_AREA)          # Parking example
 other = cv2.resize(x[idx[0]], (S, S), interpolation=cv2.INTER_AREA)        # Classroom, for mixing
 cut = img.copy(); cut[30:142, 90:202] = other[30:142, 90:202]

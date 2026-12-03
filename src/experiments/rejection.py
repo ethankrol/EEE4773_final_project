@@ -1,19 +1,6 @@
-"""Keep rate of the unknown (-1) rule vs. wrongly rejected corrupted known images.
+"""Unknown (-1) keep rate vs. wrongly rejected corrupted known images.
 
     python -m src.experiments.rejection --cnn swa --variant swa_flip
-
-The hard test set mixes unknown scenes with corrupted images of the five known classes. A
-stricter rule (lower keep rate rho) catches more unknowns but also labels more corrupted known
-images -1. For each rho, the threshold is set on the fused out-of-fold scores (as fusion.py
-does), and the CNN fold models of a cnn_cv run plus the SVM bag score the held-out images under
-every corruption of src.experiments.robustness, after the configured lighting normalization.
-
-Reported per rho:
-  reject_clean / reject_corrupted   fraction of known images labelled -1
-  f1_corrupted                      weighted F1 (labels 0-4 and -1) on corrupted known images
-  f1_loco                           6-class F1 with simulated unknowns (src.experiments.unknown_loco)
-  combined                          mean of f1_corrupted and f1_loco, i.e. a hard set that is half
-                                    corrupted known images and half the leave-one-class-out case
 """
 
 import argparse

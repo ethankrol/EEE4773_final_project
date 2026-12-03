@@ -1,14 +1,6 @@
-"""Does test-time lighting normalization (src/lighting.py) help under corruptions?
+"""Effect of test-time lighting normalization on corrupted held-out images.
 
-    python -m src.experiments.lighting --cnn swa            # 128-px fold models (CPU, ~15 min)
-    python -m src.experiments.lighting --cnn res224         # 224-px fold models (GPU)
-
-For every corruption of src.experiments.robustness and every lighting mode, the same CNN fold
-models and the same SVM (fit on the development set) score the corrupted, then normalized,
-held-out images. Fusion is the linear rule with config.FUSION["cnn_weight"] unless --weight is
-given. Scores are reported per corruption and as the mean over all corruptions, alongside the
-clean score. The last table is the fraction of these (all known-class) images that the selected
-unknown rule (config.SELECTED_FUSION: score and threshold) would label -1.
+    python -m src.experiments.lighting --cnn res224
 """
 
 import argparse

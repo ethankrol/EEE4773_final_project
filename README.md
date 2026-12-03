@@ -19,30 +19,85 @@ are first lighting-normalized, and images whose confidence (negative entropy of 
 probabilities) falls below a threshold chosen by cross-validation are labelled -1; the score and
 keep rate are evaluated by leave-one-class-out experiments (below).
 
-## Quick start
+## Setup
+
+Tested with Python 3.11. From the project folder:
 
 ```bash
-conda env create -f environment.yml        # or: pip install -r requirements.txt
-conda activate campus-scenes
-
-python test.py --data data/data_train.npy --labels data/labels_train.npy          # easy set
-python test.py --data path/to/hard.npy   --labels path/to/hard_labels.npy --hard  # allows -1
-python train.py                                                                   # retrain from scratch
+python3.11 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-`test.py` loads the saved models in `models/`. It prints the **weighted F1-score** and writes
-`predictions.csv` with one row per image: `index,predicted_label,confidence`. From Python:
+(Or with conda: `conda env create -f environment.yml && conda activate campus-scenes`, then
+`pip install notebook ipykernel` to run the notebooks.)
 
-```python
-from test import test
-labels, confidences, weighted_f1 = test("data.npy", "labels.npy", hard=False)
+Run everything below from the project folder with the environment activated.
 
-from train import train
-train("data/data_train.npy", "data/labels_train.npy", out_dir="models")
+## Testing
+
+`test.ipynb` evaluates the saved models in `models/`:
+
+```bash
+jupyter notebook test.ipynb        # then Run -> Run All Cells
 ```
 
-Input data must have the training-set format: N images of 224×224×3 uint8, stored either flat
-(N × 150528) or as (N, 224, 224, 3). Float images in [0, 1] are also accepted.
+To use other data, edit the first code cell: `DATA_PATH`, `LABELS_PATH` (`None` if there are no
+labels) and `HARD = True` for the hard set (allows the label -1 = unknown). By default it runs on
+`data/holdout/` (126 images, which are also part of `data/data_train.npy`). Takes about 2 minutes
+on a laptop CPU.
+
+Or from the command line:
+
+```bash
+python test.py --data path/to/data.npy --labels path/to/labels.npy          # easy set
+python test.py --data path/to/data.npy --labels path/to/labels.npy --hard   # hard set (allows -1)
+```
+
+Both print the **weighted F1-score** (when labels are given) and write `predictions.csv` with one
+row per image: `index,predicted_label,confidence`. Input data must have the training-set format:
+N images of 224×224×3 uint8, stored flat (N × 150528) or as (N, 224, 224, 3). Float images in
+[0, 1] are also accepted.
+
+## Training
+
+`train.ipynb` trains the model from scratch on `data/data_train.npy`:
+
+```bash
+jupyter notebook train.ipynb       # then Run -> Run All Cells
+```
+
+- `QUICK_RUN = True` (default): 1 small CNN for 5 epochs + 1 SVM, about 3 minutes on a laptop CPU.
+  Shows the full pipeline training (per-epoch loss/accuracy, SVM fit, fusion.json written).
+- `QUICK_RUN = False`: the full final configuration from `config.py` (5 CNNs × 300 epochs at
+  224 px + a bag of 5 SVMs). Needs a GPU and several hours.
+
+The notebook saves to `models_demo/`, so the submitted models in `models/` are not overwritten.
+Evaluate the result with `test.ipynb` by setting `MODEL_DIR = "models_demo"`.
+
+Or from the command line (full configuration; **writes to `models/`** unless `--out` is given):
+
+```bash
+python train.py --out models_retrained       # everything
+python train.py --cnn-seed 3                 # only CNN #3 (for parallel jobs, see hpc/)
+python train.py --svm-only                   # only the SVM bag
+python train.py --finalize                   # only write fusion.json from the saved models
+```
+
+## Training on HiPerGator
+
+The submitted models were trained on HiPerGator GPUs with HiPerGator's prebuilt TensorFlow module
+(found with `module spider tensorflow`; `tensorflow/2.19`), not with `requirements.txt`. A small
+venv on top of the module adds the remaining packages, and the sbatch scripts load it
+automatically:
+
+```bash
+bash hpc/setup_module_env.sh eel5840          # once: module + venv at /blue/eel5840/$USER/envs/tf-module
+GROUP=eel5840 bash hpc/submit_train.sh        # 5 CNN GPU jobs + SVM job + finalize
+```
+
+The saved models load and score the same in the local `requirements.txt` environment
+(TensorFlow 2.21 / Keras 3.12). See `hpc/README.md` for the full HiPerGator workflow.
 
 ## Configuration
 
@@ -52,13 +107,15 @@ fusion weight, and unknown threshold. Training at 224 px is meant for a GPU (see
 ## Packages
 
 Python 3.11, numpy, scipy, scikit-learn, scikit-image, pandas, matplotlib, joblib, tqdm,
-tensorflow 2.21 / keras 3.12, albumentations 2.0, opencv-python-headless. Exact versions are in
-`environment.yml`.
+tensorflow 2.21 / keras 3.12, albumentations 2.0, opencv-python-headless, and Jupyter for the
+notebooks. Versions are pinned in `requirements.txt` and `environment.yml`.
 
 ## Repository layout
 
 ```text
 train.py, test.py, config.py      required entry points + all settings
+train.ipynb, test.ipynb            notebook versions of the entry points
+requirements.txt                  pip dependencies
 models/                           saved final models (CNN ensemble, SVM, fusion.json)
 src/
   data.py                         loading, held-out split, CV folds
